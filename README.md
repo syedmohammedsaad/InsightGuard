@@ -317,74 +317,54 @@ Use trained models to classify transactions and generate analytical results.
 The project contains several visualizations generated during exploratory analysis and model experimentation.
 
 ### Feature Correlation
-
-
+![Feature Correlation](images/Feature_Correlation.png)
 
 ### Feature Importance
-
-
+![Feature Importance](images/Feature_Importance.png)
 
 ### Fraud Distribution
-
-
+![Fraud Distribution](images/Fraud_Distribution.png)
 
 ### Fraud Over Time
-
-
+![Fraud Over Time](images/Fraud_Over_Time.png)
 
 ### Model Performance Comparison
-
-
+![Model Performance Comparison](images/Model_Performance_Comparison.png)
 
 ### Precision-Recall Threshold Analysis
-
-
+![Precision Recall Threshold](images/Precision_Recall_Threshold.png)
 
 ### Transaction Amount Comparison
-
-
+![Transaction Amount Comparison](images/Transaction_Amount_Comparison.png)
 
 ### Transaction Amount Distribution
-
-
+![Transaction Amount Distribution](images/Transaction_Amount_Distribution.png)
 
 ### Transaction Amount Log Scale
-
-
+![Transaction Amount Log Scale](images/Transaction_Amount_Log_Scale.png)
 
 ### Logistic Regression Tuned Confusion Matrix
-
-
+![Logistic Regression](images/Logistic_Regression_Tuned_Confusion_Matrix.png)
 
 ### Random Forest Precision-Recall
-
-
+![Random Forest Precision Recall](images/Random_Forest_Precision_Recall.png)
 
 ### Random Forest Tuned Confusion Matrix
+![Random Forest Tuned](images/Random_Forest_Tuned_Confusion_Matrix.png)
 
-
-
----
 
 # 🧠 11. Explainable AI – SHAP Analysis
 
-InsightGuard incorporates SHAP (SHapley Additive exPlanations) to improve the interpretability of machine learning models.
-
-SHAP helps understand how individual features influence model predictions.
+InsightGuard uses SHAP to explain machine learning predictions.
 
 ### SHAP Feature Importance
-
-
+![SHAP Feature Importance](images/SHAP/shap_feature_importance.png)
 
 ### SHAP Summary Plot
-
-
+![SHAP Summary](images/SHAP/shap_summary_plot.png)
 
 ### SHAP Waterfall Plot
-
-
-
-### Benefits of SHAP
+![SHAP Waterfall](images/SHAP/shap_waterfall_plot.png)
 
 - Understand influential transaction features.
 - Explain individual predictions.
@@ -399,15 +379,13 @@ SHAP helps understand how individual features influence model predictions.
 XGBoost is included as one of the machine learning algorithms used for fraud detection experimentation.
 
 ### XGBoost Confusion Matrix
-
-
+![XGBoost Confusion Matrix](images/XGBoost/XGBoost_Confusion_Matrix.png)
 
 ### XGBoost Threshold Analysis
-
-
+![XGBoost Threshold Analysis](images/XGBoost/XGBoost_Threshold_Analysis.png)
 
 ### XGBoost Tuned Confusion Matrix
-
+![XGBoost Tuned Confusion Matrix](images/XGBoost/XGBoost_Tuned_Confusion_Matrix.png)
 
 
 These visualizations help examine classification performance and threshold-related behaviour.
@@ -416,29 +394,21 @@ These visualizations help examine classification performance and threshold-relat
 
 # 📊 13. Power BI Dashboard
 
-InsightGuard includes a Power BI dashboard designed to present financial fraud analysis and model-related insights in an interactive business intelligence environment.
+InsightGuard includes an interactive Power BI dashboard.
 
-**Power BI File:**
-
-`powerbi/AI_Financial_Fraud_Detection_Dashboard.pbix`
+**Power BI File:** `powerbi/AI_Financial_Fraud_Detection_Dashboard.pbix`
 
 ## Dashboard 1 – Fraud Detection Overview
 
-Provides a high-level overview of financial fraud detection and transaction-related information.
-
-
+![Fraud Detection Overview](images/PowerBI%20Dashboard%20Screenshots/01_Fraud_Detection_Overview.png)
 
 ## Dashboard 2 – Fraud Analytics
 
-Provides deeper analytical insights into fraudulent transaction patterns.
-
-
+![Fraud Analytics](images/PowerBI%20Dashboard%20Screenshots/02_Fraud_Analytics.png)
 
 ## Dashboard 3 – Model Performance and Explainability
 
-Presents machine learning performance and explainability-related visual insights.
-
-
+![Model Performance and Explainability](images/PowerBI%20Dashboard%20Screenshots/03_Model_Performance_Explainability.png)
 
 ### Business Intelligence Benefits
 
