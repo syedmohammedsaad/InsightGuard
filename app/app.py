@@ -714,11 +714,13 @@ with tab_model:
         "Test data proportion", [0.2, 0.25, 0.3], index=0
     )
     n_estimators = model_options[1].select_slider(
-        "Number of trees", options=[100, 150, 200, 300], value=150
+        "Number of trees", options=[50, 75, 100, 150], value=100,
+        help="100 trees is a balanced default for the free cloud environment."
     )
     max_rows = model_options[2].selectbox(
-        "Training row limit", ["Use all rows", 50000, 100000, 200000],
-        index=0
+        "Training row limit", [25000, 10000, 50000, 100000, "Use all rows"],
+        index=0, format_func=lambda value: f"{value:,} rows" if isinstance(value, int) else value,
+        help="25,000 rows is recommended to keep memory use within Streamlit Cloud limits."
     )
 
     excluded_features = st.multiselect(
@@ -732,11 +734,18 @@ with tab_model:
 
     if st.button("Train predictive model", type="primary", use_container_width=True):
         try:
-            train_df = df.dropna(subset=[target_col]).copy()
-            if max_rows != "Use all rows" and len(train_df) > int(max_rows):
-                train_df = train_df.sample(
-                    int(max_rows), random_state=42
+            # Select row indices before copying data. This avoids making a full
+            # second copy of a large uploaded dataset during model training.
+            valid_target_index = df.index[df[target_col].notna()]
+            if max_rows != "Use all rows" and len(valid_target_index) > int(max_rows):
+                rng = np.random.RandomState(42)
+                selected_positions = rng.choice(
+                    len(valid_target_index), size=int(max_rows), replace=False
                 )
+                selected_index = valid_target_index.take(selected_positions)
+            else:
+                selected_index = valid_target_index
+            train_df = df.loc[selected_index].copy()
             y_raw = train_df[target_col]
             x_cols = [
                 c for c in train_df.columns
@@ -793,13 +802,13 @@ with tab_model:
             estimator = (
                 RandomForestClassifier(
                     n_estimators=n_estimators, random_state=42,
-                    class_weight="balanced_subsample", n_jobs=-1,
-                    min_samples_leaf=2
+                    class_weight="balanced_subsample", n_jobs=1,
+                    min_samples_leaf=2, max_depth=20
                 )
                 if is_class else
                 RandomForestRegressor(
                     n_estimators=n_estimators, random_state=42,
-                    n_jobs=-1, min_samples_leaf=2
+                    n_jobs=1, min_samples_leaf=2, max_depth=20
                 )
             )
 
@@ -855,13 +864,18 @@ with tab_model:
             }
             # Persist model + held-out test data so the separate SHAP tab can
             # retrieve the same trained model after reruns or server restarts.
+            saved_successfully = False
             try:
                 joblib.dump(st.session_state["trained_model"], model_artifact, compress=3)
                 st.session_state["model_fingerprint"] = fingerprint
+                saved_successfully = True
             except Exception as save_error:
                 st.warning(f"Model trained, but could not be saved for later sessions: {save_error}")
             st.session_state["shap_result"] = None
-            st.success("Model training completed and saved for this dataset.")
+            if saved_successfully:
+                st.success("Model training completed and saved for this dataset.")
+            else:
+                st.success("Model training completed. Keep this browser session open to use SHAP.")
         except Exception as exc:
             st.error(f"Model training failed: {exc}")
 
