@@ -2,29 +2,6 @@
 
 ### AI-Powered Financial Fraud Detection & Intelligent Analytics Platform
 
-\<p align="center">
-&#x20; \<b>DETECT. EXPLAIN. ANALYSE. PROTECT.\</b>
-\</p>
-
-\<p align="center">
-&#x20; An end-to-end financial analytics platform integrating Machine Learning, Explainable AI, ETL Pipelines, SQL Analytics, Power BI and AI-powered insights to identify suspicious financial transactions and support data-driven decision-making.
-\</p>
-
-\<p align="center">
-&#x20; \<a href="[https://syedmohammedsaad-insightguard-appapp-klnbdw.streamlit.app/](https://syedmohammedsaad-insightguard-appapp-klnbdw.streamlit.app/)">
-&#x20;   \<img src="[https://img.shields.io/badge/Live%20Demo-Streamlit-red?logo=streamlit](https://img.shields.io/badge/Live%20Demo-Streamlit-red?logo=streamlit)" />
-&#x20; \</a>
-&#x20; \<img src="[https://img.shields.io/badge/Python-3.x-blue?logo=python](https://img.shields.io/badge/Python-3.x-blue?logo=python)" />
-&#x20; \<img src="[https://img.shields.io/badge/Machine%20Learning-Scikit--Learn-orange](https://img.shields.io/badge/Machine%20Learning-Scikit--Learn-orange)" />
-&#x20; \<img src="[https://img.shields.io/badge/XGBoost-ML-green](https://img.shields.io/badge/XGBoost-ML-green)" />
-&#x20; \<img src="[https://img.shields.io/badge/Explainable%20AI-SHAP-purple](https://img.shields.io/badge/Explainable%20AI-SHAP-purple)" />
-&#x20; \<img src="[https://img.shields.io/badge/Power%20BI-Dashboard-yellow?logo=powerbi](https://img.shields.io/badge/Power%20BI-Dashboard-yellow?logo=powerbi)" />
-&#x20; \<img src="[https://img.shields.io/badge/Framework-Streamlit-red?logo=streamlit](https://img.shields.io/badge/Framework-Streamlit-red?logo=streamlit)" />
-\</p>
-
-\<p align="center">
-&#x20; 🚀 \<b>\<a href="[https://syedmohammedsaad-insightguard-appapp-klnbdw.streamlit.app/](https://syedmohammedsaad-insightguard-appapp-klnbdw.streamlit.app/)">LAUNCH LIVE APPLICATION\</a>\</b>
-\</p>
 
 ---
 
