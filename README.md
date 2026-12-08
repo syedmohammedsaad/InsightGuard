@@ -768,4 +768,3 @@ Dataset licensing and third-party library licensing should be respected separate
 
 ---
 
-\<p align="center">   \<h2>🛡️ InsightGuard\</h2>   \<b>Turning Financial Data into Intelligent Insights.\</b>   \<br>\<br>   ⭐ If you find this project interesting, consider starring the repository!   \<br>\<br>   \<a href="[https://syedmohammedsaad-insightguard-appapp-klnbdw.streamlit.app/](https://syedmohammedsaad-insightguard-appapp-klnbdw.streamlit.app/)">     Explore Live Application   \</a> \</p>
