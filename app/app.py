@@ -714,13 +714,11 @@ with tab_model:
         "Test data proportion", [0.2, 0.25, 0.3], index=0
     )
     n_estimators = model_options[1].select_slider(
-        "Number of trees", options=[50, 75, 100, 150], value=100,
-        help="100 trees is a balanced default for the free cloud environment."
+        "Number of trees", options=[100, 150, 200, 300], value=150
     )
     max_rows = model_options[2].selectbox(
-        "Training row limit", [25000, 10000, 50000, 100000, "Use all rows"],
-        index=0, format_func=lambda value: f"{value:,} rows" if isinstance(value, int) else value,
-        help="25,000 rows is recommended to keep memory use within Streamlit Cloud limits."
+        "Training row limit", ["Use all rows", 50000, 100000, 200000],
+        index=0
     )
 
     excluded_features = st.multiselect(
@@ -734,18 +732,11 @@ with tab_model:
 
     if st.button("Train predictive model", type="primary", use_container_width=True):
         try:
-            # Select row indices before copying data. This avoids making a full
-            # second copy of a large uploaded dataset during model training.
-            valid_target_index = df.index[df[target_col].notna()]
-            if max_rows != "Use all rows" and len(valid_target_index) > int(max_rows):
-                rng = np.random.RandomState(42)
-                selected_positions = rng.choice(
-                    len(valid_target_index), size=int(max_rows), replace=False
+            train_df = df.dropna(subset=[target_col]).copy()
+            if max_rows != "Use all rows" and len(train_df) > int(max_rows):
+                train_df = train_df.sample(
+                    int(max_rows), random_state=42
                 )
-                selected_index = valid_target_index.take(selected_positions)
-            else:
-                selected_index = valid_target_index
-            train_df = df.loc[selected_index].copy()
             y_raw = train_df[target_col]
             x_cols = [
                 c for c in train_df.columns
@@ -802,13 +793,13 @@ with tab_model:
             estimator = (
                 RandomForestClassifier(
                     n_estimators=n_estimators, random_state=42,
-                    class_weight="balanced_subsample", n_jobs=1,
-                    min_samples_leaf=2, max_depth=20
+                    class_weight="balanced_subsample", n_jobs=-1,
+                    min_samples_leaf=2
                 )
                 if is_class else
                 RandomForestRegressor(
                     n_estimators=n_estimators, random_state=42,
-                    n_jobs=1, min_samples_leaf=2, max_depth=20
+                    n_jobs=-1, min_samples_leaf=2
                 )
             )
 
@@ -864,18 +855,13 @@ with tab_model:
             }
             # Persist model + held-out test data so the separate SHAP tab can
             # retrieve the same trained model after reruns or server restarts.
-            saved_successfully = False
             try:
                 joblib.dump(st.session_state["trained_model"], model_artifact, compress=3)
                 st.session_state["model_fingerprint"] = fingerprint
-                saved_successfully = True
             except Exception as save_error:
                 st.warning(f"Model trained, but could not be saved for later sessions: {save_error}")
             st.session_state["shap_result"] = None
-            if saved_successfully:
-                st.success("Model training completed and saved for this dataset.")
-            else:
-                st.success("Model training completed. Keep this browser session open to use SHAP.")
+            st.success("Model training completed and saved for this dataset.")
         except Exception as exc:
             st.error(f"Model training failed: {exc}")
 
@@ -1153,313 +1139,308 @@ with tab_model:
             st.info("Feature importance is not available for this model.")
 
 with tab_shap:
-    try:
-        trained = st.session_state.get("trained_model")
-        # Re-check disk when SHAP is opened; useful after session resets or refreshes.
-        if not trained or trained.get("fingerprint") != fingerprint:
-            restored_model, restored_path = restore_model_for_dataset(model_store, fingerprint)
-            if restored_model is not None:
-                st.session_state["trained_model"] = restored_model
-                st.session_state["model_fingerprint"] = fingerprint
-                st.session_state["model_restore_path"] = str(restored_path)
-                trained = restored_model
+    trained = st.session_state.get("trained_model")
+    # Re-check disk when SHAP is opened; useful after session resets or refreshes.
+    if not trained or trained.get("fingerprint") != fingerprint:
+        restored_model, restored_path = restore_model_for_dataset(model_store, fingerprint)
+        if restored_model is not None:
+            st.session_state["trained_model"] = restored_model
+            st.session_state["model_fingerprint"] = fingerprint
+            st.session_state["model_restore_path"] = str(restored_path)
+            trained = restored_model
 
-        if not trained or trained.get("fingerprint") != fingerprint:
-            st.warning("A saved model for this exact dataset was not found.")
-            st.caption(f"Current dataset fingerprint: {fingerprint[:16]}…")
-            st.caption(f"Model storage folder: {model_store}")
-            st.info("Return to Predictive Modelling and train the model using this same uploaded CSV. Keep the same dataset selected when opening SHAP.")
-            available_artifacts = list(model_store.glob("insightguard_model_*.joblib"))
-            if available_artifacts:
-                st.caption(f"Found {len(available_artifacts)} saved model file(s), but none match this dataset.")
-            else:
-                st.caption("No saved model files were found in the model storage folder.")
+    if not trained or trained.get("fingerprint") != fingerprint:
+        st.warning("A saved model for this exact dataset was not found.")
+        st.caption(f"Current dataset fingerprint: {fingerprint[:16]}…")
+        st.caption(f"Model storage folder: {model_store}")
+        st.info("Return to Predictive Modelling and train the model using this same uploaded CSV. Keep the same dataset selected when opening SHAP.")
+        available_artifacts = list(model_store.glob("insightguard_model_*.joblib"))
+        if available_artifacts:
+            st.caption(f"Found {len(available_artifacts)} saved model file(s), but none match this dataset.")
         else:
-            class_labels_for_shap = trained.get("class_labels") or []
-            positive_candidates = {"1", "fraud", "fraudulent", "yes", "true", "positive", "alert"}
-            positive_matches = [i for i, label in enumerate(class_labels_for_shap) if str(label).strip().lower() in positive_candidates]
-            positive_idx = positive_matches[0] if positive_matches else (len(class_labels_for_shap) - 1 if class_labels_for_shap else 0)
-            st.markdown("#### Explainable AI — SHAP")
-            st.caption(
-                "Global explanations show patterns across a sample of test records. "
-                "Local explanations show why the model made one selected prediction. "
-                "Calculations are on demand and cached for faster repeat viewing."
-            )
+            st.caption("No saved model files were found in the model storage folder.")
+    else:
+        class_labels_for_shap = trained.get("class_labels") or []
+        positive_candidates = {"1", "fraud", "fraudulent", "yes", "true", "positive", "alert"}
+        positive_matches = [i for i, label in enumerate(class_labels_for_shap) if str(label).strip().lower() in positive_candidates]
+        positive_idx = positive_matches[0] if positive_matches else (len(class_labels_for_shap) - 1 if class_labels_for_shap else 0)
+        st.markdown("#### Explainable AI — SHAP")
+        st.caption(
+            "Global explanations show patterns across a sample of test records. "
+            "Local explanations show why the model made one selected prediction. "
+            "Calculations are on demand and cached for faster repeat viewing."
+        )
 
-            import shap
-            import matplotlib.pyplot as plt
+        import shap
+        import matplotlib.pyplot as plt
 
-            @st.cache_data(show_spinner=False, max_entries=4)
-            def cached_shap_analysis(_estimator, matrix_values, feature_names, is_classifier, class_index):
-                """Calculate SHAP on a bounded sample; cache arrays, not matplotlib figures."""
-                matrix = np.asarray(matrix_values, dtype=np.float32)
-                explainer = shap.TreeExplainer(_estimator)
-                raw = explainer.shap_values(matrix, check_additivity=False)
+        @st.cache_data(show_spinner=False, max_entries=4)
+        def cached_shap_analysis(_estimator, matrix_values, feature_names, is_classifier, class_index):
+            """Calculate SHAP on a bounded sample; cache arrays, not matplotlib figures."""
+            matrix = np.asarray(matrix_values, dtype=np.float32)
+            explainer = shap.TreeExplainer(_estimator)
+            raw = explainer.shap_values(matrix, check_additivity=False)
 
-                if isinstance(raw, list):
-                    chosen = min(class_index, len(raw) - 1)
-                    values = np.asarray(raw[chosen])
+            if isinstance(raw, list):
+                chosen = min(class_index, len(raw) - 1)
+                values = np.asarray(raw[chosen])
+                expected = np.asarray(explainer.expected_value).reshape(-1)
+                base_value = float(expected[min(chosen, len(expected) - 1)])
+            else:
+                raw_array = np.asarray(raw)
+                if raw_array.ndim == 3:
+                    # SHAP newer API: samples x features x classes
+                    chosen = min(class_index, raw_array.shape[2] - 1)
+                    values = raw_array[:, :, chosen]
                     expected = np.asarray(explainer.expected_value).reshape(-1)
                     base_value = float(expected[min(chosen, len(expected) - 1)])
+                elif raw_array.ndim == 2:
+                    values = raw_array
+                    expected = np.asarray(explainer.expected_value).reshape(-1)
+                    base_value = float(expected[0])
                 else:
-                    raw_array = np.asarray(raw)
-                    if raw_array.ndim == 3:
-                        # SHAP newer API: samples x features x classes
-                        chosen = min(class_index, raw_array.shape[2] - 1)
-                        values = raw_array[:, :, chosen]
-                        expected = np.asarray(explainer.expected_value).reshape(-1)
-                        base_value = float(expected[min(chosen, len(expected) - 1)])
-                    elif raw_array.ndim == 2:
-                        values = raw_array
-                        expected = np.asarray(explainer.expected_value).reshape(-1)
-                        base_value = float(expected[0])
+                    raise ValueError(f"Unsupported SHAP output dimensions: {raw_array.shape}")
+            return values, base_value, matrix
+
+        max_shap_rows = min(120, len(trained["X_test"]))
+        shap_sample = trained["X_test"].sample(
+            n=max_shap_rows, random_state=42
+        )
+        selected_test_row = st.number_input(
+            "Select test record number for local explanation",
+            min_value=1,
+            max_value=max(1, len(trained["X_test"])),
+            value=1,
+            step=1,
+            key="shap_test_row_number"
+        )
+
+        shap_col1, shap_col2 = st.columns([1, 1])
+        with shap_col1:
+            shap_sample_size = st.selectbox(
+                "Global SHAP sample size",
+                [50, 100, 120],
+                index=1,
+                help="A smaller sample is faster. The sample is capped by the test-set size.",
+                key="shap_sample_size"
+            )
+        with shap_col2:
+            st.metric("Features explained", len(trained["feature_names"]))
+            st.metric("Records in test set", f"{len(trained['X_test']):,}")
+
+        run_shap = st.button(
+            "⚡ Generate SHAP insights",
+            type="primary",
+            use_container_width=True,
+            key="run_full_shap"
+        )
+
+        if run_shap:
+            try:
+                row_local = trained["X_test"].iloc[[int(selected_test_row) - 1]]
+                local_transformed = trained["preprocessor"].transform(row_local)
+                local_dense = (
+                    local_transformed.toarray()
+                    if hasattr(local_transformed, "toarray")
+                    else np.asarray(local_transformed)
+                )
+
+                global_sample = trained["X_test"].sample(
+                    n=min(int(shap_sample_size), len(trained["X_test"])),
+                    random_state=42
+                )
+                global_transformed = trained["preprocessor"].transform(global_sample)
+                global_dense = (
+                    global_transformed.toarray()
+                    if hasattr(global_transformed, "toarray")
+                    else np.asarray(global_transformed)
+                )
+
+                combined = np.vstack([global_dense, local_dense]).astype(np.float32)
+                class_index = (positive_idx if trained["classification"] and "positive_idx" in locals() else 1) if trained["classification"] else 0
+
+                with st.spinner(
+                    "Calculating SHAP values for a limited sample. "
+                    "The first run may take a little longer..."
+                ):
+                    shap_values, base_value, shap_data = cached_shap_analysis(
+                        trained["estimator"],
+                        combined,
+                        tuple(trained["feature_names"]),
+                        trained["classification"],
+                        class_index
+                    )
+
+                global_count = len(global_dense)
+                global_values = shap_values[:global_count]
+                local_values = shap_values[-1]
+                feature_names = list(trained["feature_names"])
+
+                # Keep the arrays and row selection in session state so tabs/reruns
+                # do not force a new SHAP calculation.
+                st.session_state["shap_result"] = {
+                    "fingerprint": fingerprint,
+                    "values": global_values,
+                    "local_values": local_values,
+                    "base_value": base_value,
+                    "global_data": shap_data[:global_count],
+                    "local_data": shap_data[-1],
+                    "feature_names": feature_names,
+                    "row_number": int(selected_test_row),
+                    "classification": trained["classification"]
+                }
+                st.success("SHAP analysis completed.")
+            except Exception as exc:
+                st.error(f"SHAP analysis failed: {exc}")
+
+        shap_result = st.session_state.get("shap_result")
+        if shap_result and shap_result.get("fingerprint") == fingerprint:
+            values = shap_result["values"]
+            local_values = shap_result["local_values"]
+            base_value = shap_result["base_value"]
+            global_data = shap_result["global_data"]
+            local_data = shap_result["local_data"]
+            names = shap_result["feature_names"]
+
+            global_exp = shap.Explanation(
+                values=values,
+                base_values=np.full(len(values), base_value),
+                data=global_data,
+                feature_names=names
+            )
+            local_exp = shap.Explanation(
+                values=local_values,
+                base_values=base_value,
+                data=local_data,
+                feature_names=names
+            )
+
+            shap_tabs = st.tabs([
+                "Global importance",
+                "Summary / impact",
+                "Selected record",
+                "Contribution details"
+            ])
+
+            with shap_tabs[0]:
+                st.markdown("**Global feature importance**")
+                st.caption("Mean absolute SHAP value across the sampled test records.")
+                plt.figure()
+                shap.plots.bar(global_exp, max_display=15, show=False)
+                fig = plt.gcf()
+                st.pyplot(fig, use_container_width=True, clear_figure=True)
+                plt.close(fig)
+
+                mean_abs = np.abs(values).mean(axis=0)
+                importance_df = pd.DataFrame({
+                    "Feature": names,
+                    "Mean |SHAP|": mean_abs
+                }).sort_values("Mean |SHAP|", ascending=False).head(20)
+                st.dataframe(
+                    importance_df.round(6),
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+            with shap_tabs[1]:
+                st.markdown("**SHAP summary plot**")
+                st.caption(
+                    "Each point represents a sampled transaction. Position shows "
+                    "impact direction and colour represents feature value."
+                )
+                plt.figure()
+                shap.plots.beeswarm(global_exp, max_display=15, show=False)
+                fig = plt.gcf()
+                st.pyplot(fig, use_container_width=True, clear_figure=True)
+                plt.close(fig)
+
+                st.markdown("**Top feature impact distribution**")
+                top_idx = int(np.argmax(np.abs(values).mean(axis=0)))
+                top_feature = names[top_idx]
+                impact_df = pd.DataFrame({
+                    "Feature value": global_data[:, top_idx],
+                    "SHAP impact": values[:, top_idx]
+                })
+                fig_impact = px.scatter(
+                    impact_df,
+                    x="Feature value",
+                    y="SHAP impact",
+                    title=f"Impact distribution — {top_feature}",
+                    template="plotly_white",
+                    opacity=0.65
+                )
+                fig_impact.update_layout(height=360)
+                st.plotly_chart(fig_impact, use_container_width=True)
+
+            with shap_tabs[2]:
+                st.markdown(
+                    f"**Local explanation for test record #{shap_result['row_number']}**"
+                )
+                st.caption(
+                    "Positive SHAP values push the model output higher; negative "
+                    "values push it lower. For classification, the explained output "
+                    "is the selected class score."
+                )
+                plt.figure()
+                shap.plots.waterfall(local_exp, max_display=15, show=False)
+                fig = plt.gcf()
+                st.pyplot(fig, use_container_width=True, clear_figure=True)
+                plt.close(fig)
+
+                local_df = pd.DataFrame({
+                    "Feature": names,
+                    "Feature value": local_data,
+                    "SHAP value": local_values,
+                    "Absolute impact": np.abs(local_values)
+                }).sort_values("Absolute impact", ascending=False)
+
+                positive = local_df[local_df["SHAP value"] > 0].head(3)
+                negative = local_df[local_df["SHAP value"] < 0].head(3)
+                cpos, cneg = st.columns(2)
+                with cpos:
+                    st.markdown("**Largest upward contributions**")
+                    if positive.empty:
+                        st.write("No positive contributions in the displayed top features.")
                     else:
-                        raise ValueError(f"Unsupported SHAP output dimensions: {raw_array.shape}")
-                return values, base_value, matrix
+                        for _, item in positive.iterrows():
+                            st.write(
+                                f"• **{item['Feature']}**: "
+                                f"+{item['SHAP value']:.5f}"
+                            )
+                with cneg:
+                    st.markdown("**Largest downward contributions**")
+                    if negative.empty:
+                        st.write("No negative contributions in the displayed top features.")
+                    else:
+                        for _, item in negative.iterrows():
+                            st.write(
+                                f"• **{item['Feature']}**: "
+                                f"{item['SHAP value']:.5f}"
+                            )
 
-            max_shap_rows = min(120, len(trained["X_test"]))
-            shap_sample = trained["X_test"].sample(
-                n=max_shap_rows, random_state=42
-            )
-            selected_test_row = st.number_input(
-                "Select test record number for local explanation",
-                min_value=1,
-                max_value=max(1, len(trained["X_test"])),
-                value=1,
-                step=1,
-                key="shap_test_row_number"
-            )
-
-            shap_col1, shap_col2 = st.columns([1, 1])
-            with shap_col1:
-                shap_sample_size = st.selectbox(
-                    "Global SHAP sample size",
-                    [50, 100, 120],
-                    index=1,
-                    help="A smaller sample is faster. The sample is capped by the test-set size.",
-                    key="shap_sample_size"
-                )
-            with shap_col2:
-                st.metric("Features explained", len(trained["feature_names"]))
-                st.metric("Records in test set", f"{len(trained['X_test']):,}")
-
-            run_shap = st.button(
-                "⚡ Generate SHAP insights",
-                type="primary",
-                use_container_width=True,
-                key="run_full_shap"
-            )
-
-            if run_shap:
-                try:
-                    row_local = trained["X_test"].iloc[[int(selected_test_row) - 1]]
-                    local_transformed = trained["preprocessor"].transform(row_local)
-                    local_dense = (
-                        local_transformed.toarray()
-                        if hasattr(local_transformed, "toarray")
-                        else np.asarray(local_transformed)
-                    )
-
-                    global_sample = trained["X_test"].sample(
-                        n=min(int(shap_sample_size), len(trained["X_test"])),
-                        random_state=42
-                    )
-                    global_transformed = trained["preprocessor"].transform(global_sample)
-                    global_dense = (
-                        global_transformed.toarray()
-                        if hasattr(global_transformed, "toarray")
-                        else np.asarray(global_transformed)
-                    )
-
-                    combined = np.vstack([global_dense, local_dense]).astype(np.float32)
-                    class_index = (positive_idx if trained["classification"] and "positive_idx" in locals() else 1) if trained["classification"] else 0
-
-                    with st.spinner(
-                        "Calculating SHAP values for a limited sample. "
-                        "The first run may take a little longer..."
-                    ):
-                        shap_values, base_value, shap_data = cached_shap_analysis(
-                            trained["estimator"],
-                            combined,
-                            tuple(trained["feature_names"]),
-                            trained["classification"],
-                            class_index
-                        )
-
-                    global_count = len(global_dense)
-                    global_values = shap_values[:global_count]
-                    local_values = shap_values[-1]
-                    feature_names = list(trained["feature_names"])
-
-                    # Keep the arrays and row selection in session state so tabs/reruns
-                    # do not force a new SHAP calculation.
-                    st.session_state["shap_result"] = {
-                        "fingerprint": fingerprint,
-                        "values": global_values,
-                        "local_values": local_values,
-                        "base_value": base_value,
-                        "global_data": shap_data[:global_count],
-                        "local_data": shap_data[-1],
-                        "feature_names": feature_names,
-                        "row_number": int(selected_test_row),
-                        "classification": trained["classification"]
-                    }
-                    st.success("SHAP analysis completed.")
-                except Exception as exc:
-                    st.error(f"SHAP analysis failed: {exc}")
-
-            shap_result = st.session_state.get("shap_result")
-            if shap_result and shap_result.get("fingerprint") == fingerprint:
-                values = shap_result["values"]
-                local_values = shap_result["local_values"]
-                base_value = shap_result["base_value"]
-                global_data = shap_result["global_data"]
-                local_data = shap_result["local_data"]
-                names = shap_result["feature_names"]
-
-                global_exp = shap.Explanation(
-                    values=values,
-                    base_values=np.full(len(values), base_value),
-                    data=global_data,
-                    feature_names=names
-                )
-                local_exp = shap.Explanation(
-                    values=local_values,
-                    base_values=base_value,
-                    data=local_data,
-                    feature_names=names
+                st.info(
+                    "Interpretation: this is an explanation of the model's output, "
+                    "not proof of fraud or a causal explanation."
                 )
 
-                shap_tabs = st.tabs([
-                    "Global importance",
-                    "Summary / impact",
-                    "Selected record",
-                    "Contribution details"
-                ])
-
-                with shap_tabs[0]:
-                    st.markdown("**Global feature importance**")
-                    st.caption("Mean absolute SHAP value across the sampled test records.")
-                    plt.figure()
-                    shap.plots.bar(global_exp, max_display=15, show=False)
-                    fig = plt.gcf()
-                    st.pyplot(fig, use_container_width=True, clear_figure=True)
-                    plt.close(fig)
-
-                    mean_abs = np.abs(values).mean(axis=0)
-                    importance_df = pd.DataFrame({
-                        "Feature": names,
-                        "Mean |SHAP|": mean_abs
-                    }).sort_values("Mean |SHAP|", ascending=False).head(20)
-                    st.dataframe(
-                        importance_df.round(6),
-                        use_container_width=True,
-                        hide_index=True
-                    )
-
-                with shap_tabs[1]:
-                    st.markdown("**SHAP summary plot**")
-                    st.caption(
-                        "Each point represents a sampled transaction. Position shows "
-                        "impact direction and colour represents feature value."
-                    )
-                    plt.figure()
-                    shap.plots.beeswarm(global_exp, max_display=15, show=False)
-                    fig = plt.gcf()
-                    st.pyplot(fig, use_container_width=True, clear_figure=True)
-                    plt.close(fig)
-
-                    st.markdown("**Top feature impact distribution**")
-                    top_idx = int(np.argmax(np.abs(values).mean(axis=0)))
-                    top_feature = names[top_idx]
-                    impact_df = pd.DataFrame({
-                        "Feature value": global_data[:, top_idx],
-                        "SHAP impact": values[:, top_idx]
-                    })
-                    fig_impact = px.scatter(
-                        impact_df,
-                        x="Feature value",
-                        y="SHAP impact",
-                        title=f"Impact distribution — {top_feature}",
-                        template="plotly_white",
-                        opacity=0.65
-                    )
-                    fig_impact.update_layout(height=360)
-                    st.plotly_chart(fig_impact, use_container_width=True)
-
-                with shap_tabs[2]:
-                    st.markdown(
-                        f"**Local explanation for test record #{shap_result['row_number']}**"
-                    )
-                    st.caption(
-                        "Positive SHAP values push the model output higher; negative "
-                        "values push it lower. For classification, the explained output "
-                        "is the selected class score."
-                    )
-                    plt.figure()
-                    shap.plots.waterfall(local_exp, max_display=15, show=False)
-                    fig = plt.gcf()
-                    st.pyplot(fig, use_container_width=True, clear_figure=True)
-                    plt.close(fig)
-
-                    local_df = pd.DataFrame({
-                        "Feature": names,
-                        "Feature value": local_data,
-                        "SHAP value": local_values,
-                        "Absolute impact": np.abs(local_values)
-                    }).sort_values("Absolute impact", ascending=False)
-
-                    positive = local_df[local_df["SHAP value"] > 0].head(3)
-                    negative = local_df[local_df["SHAP value"] < 0].head(3)
-                    cpos, cneg = st.columns(2)
-                    with cpos:
-                        st.markdown("**Largest upward contributions**")
-                        if positive.empty:
-                            st.write("No positive contributions in the displayed top features.")
-                        else:
-                            for _, item in positive.iterrows():
-                                st.write(
-                                    f"• **{item['Feature']}**: "
-                                    f"+{item['SHAP value']:.5f}"
-                                )
-                    with cneg:
-                        st.markdown("**Largest downward contributions**")
-                        if negative.empty:
-                            st.write("No negative contributions in the displayed top features.")
-                        else:
-                            for _, item in negative.iterrows():
-                                st.write(
-                                    f"• **{item['Feature']}**: "
-                                    f"{item['SHAP value']:.5f}"
-                                )
-
-                    st.info(
-                        "Interpretation: this is an explanation of the model's output, "
-                        "not proof of fraud or a causal explanation."
-                    )
-
-                with shap_tabs[3]:
-                    st.markdown("**Detailed feature contribution table**")
-                    st.dataframe(
-                        local_df[[
-                            "Feature", "Feature value", "SHAP value", "Absolute impact"
-                        ]].round(6),
-                        use_container_width=True,
-                        hide_index=True
-                    )
-                    st.download_button(
-                        "Download selected-record SHAP contributions",
-                        data=local_df.to_csv(index=False).encode("utf-8"),
-                        file_name="shap_local_contributions.csv",
-                        mime="text/csv"
-                    )
+            with shap_tabs[3]:
+                st.markdown("**Detailed feature contribution table**")
+                st.dataframe(
+                    local_df[[
+                        "Feature", "Feature value", "SHAP value", "Absolute impact"
+                    ]].round(6),
+                    use_container_width=True,
+                    hide_index=True
+                )
+                st.download_button(
+                    "Download selected-record SHAP contributions",
+                    data=local_df.to_csv(index=False).encode("utf-8"),
+                    file_name="shap_local_contributions.csv",
+                    mime="text/csv"
+                )
 
 
 
-
-    except Exception as shap_error:
-        st.error(f"SHAP section encountered an error: {shap_error}")
-        st.info("Your dataset, trained model, and Reports tab remain available. You can still download the reports below.")
 
 # ---------------------------------------------------------------------
 # TAB 6: REPORTS & DOWNLOADS
