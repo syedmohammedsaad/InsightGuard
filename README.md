@@ -352,6 +352,18 @@ The project contains several visualizations generated during exploratory analysi
 
 
 
+### Logistic Regression Tuned Confusion Matrix
+
+
+
+### Random Forest Precision-Recall
+
+
+
+### Random Forest Tuned Confusion Matrix
+
+
+
 ---
 
 # 🧠 11. Explainable AI – SHAP Analysis
@@ -564,7 +576,15 @@ InsightGuard/
 │   ├── PowerBI Dashboard Screenshots/
 │   ├── SHAP/
 │   ├── XGBoost/
-│   └── ML Visualizations
+│   ├── Feature_Correlation.png
+│   ├── Feature_Importance.png
+│   ├── Fraud_Distribution.png
+│   ├── Fraud_Over_Time.png
+│   ├── Model_Performance_Comparison.png
+│   ├── Precision_Recall_Threshold.png
+│   ├── Transaction_Amount_Comparison.png
+│   ├── Transaction_Amount_Distribution.png
+│   └── Transaction_Amount_Log_Scale.png
 │
 ├── models/
 │   └── Trained Model Files
@@ -681,12 +701,12 @@ The project contains testing-related source files and documentation.
 
 ### Application Testing
 
-- test_ai_sql.py
-- test_openai.py
+- `test_ai_sql.py`
+- `test_openai.py`
 
 ### ETL Testing
 
-- test_db.py
+- `test_db.py`
 
 ### Documentation-Based Testing
 
