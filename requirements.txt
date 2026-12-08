@@ -1,11 +1,11 @@
 streamlit
 pandas
 numpy
-plotly
 scikit-learn
+joblib
 shap
 matplotlib
-google-genai
-python-dotenv
+seaborn
+plotly
 openpyxl
-joblib
+google-generativeai
