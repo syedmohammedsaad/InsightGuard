@@ -692,6 +692,22 @@ Both Word and PDF versions are maintained for the major documents.
 
 ---
 
+# 🚀 Quick Start
+
+### Run locally
+
+1. Clone the repository and open the project directory.
+2. Create and activate a Python virtual environment.
+3. Install dependencies with `pip install -r requirements.txt`.
+4. Review `.env.example` and configure only the environment variables required by the features you intend to use. Never commit API keys, passwords or private credentials.
+5. Review the application entry point and configuration under `app/` and `.streamlit/` before launching locally. The deployed Streamlit demo link above is available as an alternative way to explore the application.
+
+### Important interpretation note
+
+Fraud predictions are model outputs for investigation support, not proof that a transaction is fraudulent. Validate model performance and thresholds against the dataset and intended use before relying on the results.
+
+---
+
 # 💼 22. Business Applications
 
 InsightGuard demonstrates how machine learning and analytics can support financial risk analysis.
