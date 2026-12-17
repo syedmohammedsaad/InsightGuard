@@ -1,3 +1,11 @@
+> **Recruiter quick view**  
+> Financial transaction analysis, fraud classification experiments, explainable AI and analytical dashboards.  
+> **Core stack:** Python · SQL · XGBoost · SHAP · Power BI · Streamlit  
+> **Project type:** Portfolio / learning project. See the sections below for dataset provenance, implementation details, setup and limitations.  
+> **Author:** Syed Mohammed Saad · [Portfolio](https://syedmohammedsaad.github.io) · [GitHub](https://github.com/syedmohammedsaad)
+
+---
+
 # 🛡️ InsightGuard
 
 ### AI-Powered Financial Fraud Detection & Intelligent Analytics Platform
